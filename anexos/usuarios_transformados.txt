@@ -1,0 +1,12 @@
+SELECT DISTINCT
+    id,
+    UPPER(nombre) AS nombre,
+    CAST(edad AS INT) AS edad,
+    LOWER(email) AS email,
+    ciudad,
+    CAST(salario AS NUMERIC(10,2)) AS salario,
+    fecha_carga
+FROM raw_usuarios
+WHERE edad IS NOT NULL
+  AND salario IS NOT NULL
+  AND ciudad IS NOT NULL

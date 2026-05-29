@@ -1,0 +1,50 @@
+version: 2
+
+models:
+  - name: stg_generacion
+    columns:
+      - name: fecha
+        tests:
+          - not_null
+      - name: tipo_energia
+        tests:
+          - not_null
+      - name: valor_mwh
+        tests:
+          - not_null
+      - name: renovable
+        tests:
+          - not_null
+
+  - name: stg_demanda
+    columns:
+      - name: fecha
+        tests:
+          - not_null
+      - name: tipo_demanda
+        tests:
+          - not_null
+      - name: valor_mw
+        tests:
+          - not_null
+
+  - name: mart_mix_energetico_diario
+    columns:
+      - name: fecha
+        tests:
+          - not_null
+      - name: tipo_energia
+        tests:
+          - not_null
+      - name: total_mwh
+        tests:
+          - not_null
+
+  - name: mart_demanda_diaria
+    columns:
+      - name: fecha
+        tests:
+          - not_null
+      - name: demanda_total_mw
+        tests:
+          - not_null
