@@ -9,12 +9,6 @@ load_dotenv()
 
 BASE_URL = "https://apidatos.ree.es/es/datos"
 
-FECHA_FIN = datetime.now().date()
-FECHA_INICIO = FECHA_FIN - timedelta(days=7)
-
-START_DATE = f"{FECHA_INICIO}T00:00"
-END_DATE = f"{FECHA_FIN}T23:59"
-
 HEADERS = {
     "Accept": "application/json",
     "Content-Type": "application/json"
@@ -31,6 +25,34 @@ def conectar():
     )
 
 
+def obtener_ultima_fecha(cursor):
+    cursor.execute("SELECT MAX(fecha) FROM raw.raw_generacion")
+    resultado = cursor.fetchone()[0]
+    return resultado
+
+
+def calcular_rango_fechas(cursor):
+    fecha_fin = datetime.now().date()
+    ultima_fecha = obtener_ultima_fecha(cursor)
+
+    if ultima_fecha is None:
+        fecha_inicio = fecha_fin - timedelta(days=7)
+        print(f"No hay datos previos. Cargando desde {fecha_inicio} hasta {fecha_fin}")
+    else:
+        fecha_inicio = ultima_fecha + timedelta(days=1)
+        print(f"Última fecha en RAW: {ultima_fecha}")
+        print(f"Cargando datos nuevos desde {fecha_inicio} hasta {fecha_fin}")
+
+    if fecha_inicio > fecha_fin:
+        print("No hay fechas nuevas para cargar.")
+        return None, None
+
+    start_date = f"{fecha_inicio}T00:00"
+    end_date = f"{fecha_fin}T23:59"
+
+    return start_date, end_date
+
+
 def llamar_api(endpoint, params):
     url = f"{BASE_URL}/{endpoint}"
     response = requests.get(url, headers=HEADERS, params=params, timeout=30)
@@ -39,6 +61,7 @@ def llamar_api(endpoint, params):
 
 
 def cargar_generacion(cursor, data):
+    filas_insertadas = 0
     included = data.get("included", [])
 
     for bloque in included:
@@ -55,11 +78,7 @@ def cargar_generacion(cursor, data):
                 valor = item.get("value")
                 porcentaje = item.get("percentage")
 
-                if fecha_hora:
-                    fecha = fecha_hora[:10]
-                else:
-                    fecha = None
-
+                fecha = fecha_hora[:10] if fecha_hora else None
                 renovable = categoria == "Renovable"
 
                 cursor.execute("""
@@ -86,8 +105,13 @@ def cargar_generacion(cursor, data):
                     json.dumps(item)
                 ))
 
+                filas_insertadas += 1
+
+    return filas_insertadas
+
 
 def cargar_demanda(cursor, data):
+    filas_insertadas = 0
     included = data.get("included", [])
 
     for bloque in included:
@@ -99,10 +123,7 @@ def cargar_demanda(cursor, data):
             fecha_hora = item.get("datetime")
             valor = item.get("value")
 
-            if fecha_hora:
-                fecha = fecha_hora[:10]
-            else:
-                fecha = None
+            fecha = fecha_hora[:10] if fecha_hora else None
 
             cursor.execute("""
                 INSERT INTO raw.raw_demanda
@@ -122,31 +143,45 @@ def cargar_demanda(cursor, data):
                 json.dumps(item)
             ))
 
+            filas_insertadas += 1
+
+    return filas_insertadas
+
 
 def main():
     conexion = conectar()
     cursor = conexion.cursor()
 
+    start_date, end_date = calcular_rango_fechas(cursor)
+
+    if start_date is None or end_date is None:
+        cursor.close()
+        conexion.close()
+        print("Proceso finalizado sin carga nueva.")
+        return
+
     params = {
-        "start_date": START_DATE,
-        "end_date": END_DATE,
+        "start_date": start_date,
+        "end_date": end_date,
         "time_trunc": "day"
     }
 
     print("Consultando generación / balance eléctrico...")
     generacion = llamar_api("balance/balance-electrico", params)
-    cargar_generacion(cursor, generacion)
+    filas_generacion = cargar_generacion(cursor, generacion)
 
     print("Consultando demanda...")
     demanda = llamar_api("demanda/evolucion", params)
-    cargar_demanda(cursor, demanda)
+    filas_demanda = cargar_demanda(cursor, demanda)
 
     conexion.commit()
 
     cursor.close()
     conexion.close()
 
-    print("Datos energéticos cargados correctamente en RAW")
+    print(f"Filas insertadas en raw.raw_generacion: {filas_generacion}")
+    print(f"Filas insertadas en raw.raw_demanda: {filas_demanda}")
+    print("Carga incremental finalizada correctamente.")
 
 
 if __name__ == "__main__":
