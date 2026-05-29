@@ -21,7 +21,7 @@ with DAG(
         task_id="api_energy_load",
         bash_command="""
         docker run --rm --network compose-demo_default \
-          --env-file /home/jon/compose-demo/.env \
+          --env-file /opt/airflow/project/.env \
           compose-demo-app:latest python api_energy_load.py
         """
     )
