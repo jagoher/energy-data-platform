@@ -119,6 +119,18 @@ services:
       - ./:/opt/airflow/project
     command: airflow scheduler
 
+  metabase:
+    image: metabase/metabase
+    container_name: metabase
+    restart: always
+    depends_on:
+      - postgres
+    ports:
+      - "3000:3000"
+    volumes:
+      - metabase_data:/metabase-data
+
 volumes:
   postgres_data:
   dbeaver_data:
+  metabase_data:

@@ -16,3 +16,4 @@ dbt/demo_dbt/logs/
 dbt/demo_dbt/dbt_packages/
 
 postgres_data/
+metabase_data/
